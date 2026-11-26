@@ -2376,46 +2376,86 @@ const inventoryDefaultProducts = [
 
 /* =====================================================
    OBTENER INVENTARIO
+   Se arma a partir de los productos de la base de datos
 ===================================================== */
+
+
+// Stock mínimo por defecto para el estado "bajo"
+const MINIMO_POR_DEFECTO = 5;
+
 
 function getInventoryProducts() {
 
-    const saved =
-        localStorage.getItem(
-            "zeusshopInventario"
-        );
 
-    if (saved) {
-
-        return JSON.parse(saved);
-
-    }
-
-    localStorage.setItem(
-        "zeusshopInventario",
-        JSON.stringify(
-            inventoryDefaultProducts
-        )
+    const productos = JSON.parse(
+        localStorage.getItem("zeusshopProductos") || "[]"
     );
 
-    return inventoryDefaultProducts;
 
+    const minimos = JSON.parse(
+        localStorage.getItem("zeusshopMinimosInventario") || "{}"
+    );
+
+
+    return productos.map(function (producto) {
+
+
+        return {
+            id: producto.code,
+            idProducto: producto.id,
+            name: producto.name,
+            category: producto.category,
+            stock: producto.stock,
+            minimum: minimos[producto.id] || MINIMO_POR_DEFECTO
+        };
+    });
 }
+
+
 
 
 /* =====================================================
    GUARDAR INVENTARIO
+   Actualiza el stock compartido con el módulo Productos
 ===================================================== */
+
 
 function saveInventoryProducts(products) {
 
-    localStorage.setItem(
-        "zeusshopInventario",
-        JSON.stringify(products)
+
+    const stock = leerStock();
+
+
+    const productos = JSON.parse(
+        localStorage.getItem("zeusshopProductos") || "[]"
     );
 
-}
 
+    products.forEach(function (item) {
+
+
+        stock[item.idProducto] = item.stock;
+
+
+        const producto = productos.find(function (p) {
+            return p.id === item.idProducto;
+        });
+
+
+        if (producto) {
+            producto.stock = item.stock;
+        }
+    });
+
+
+    localStorage.setItem(CLAVE_STOCK, JSON.stringify(stock));
+
+
+    localStorage.setItem(
+        "zeusshopProductos",
+        JSON.stringify(productos)
+    );
+}
 
 /* =====================================================
    ESTADO DEL STOCK
@@ -3214,11 +3254,33 @@ if (movementForm) {
 
 if (inventoryTableBody) {
 
-    renderInventory(
-        getInventoryProducts()
-    );
 
-    loadMovementProducts();
+    // Se muestra el inventario con los productos ya cargados
+    const mostrarInventario = function () {
+
+
+        renderInventory(
+            getInventoryProducts()
+        );
+
+
+        loadMovementProducts();
+    };
+
+
+    // Primero se cargan los productos desde la API
+    if (typeof sincronizarProductosDesdeApi === "function") {
+
+
+        sincronizarProductosDesdeApi().then(mostrarInventario);
+
+
+    } else {
+
+
+        mostrarInventario();
+    }
+
 
 }
 /* =====================================================
